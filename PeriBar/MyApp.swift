@@ -1,9 +1,14 @@
 import SwiftUI
 
-@main struct MyApp: App {
+@main
+struct PeriBarApp: App {
+    @StateObject private var batteries = BatteryStore()
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        MenuBarExtra {
+            ContentView(store: batteries)
+        } label: {
+            Label(batteries.menuTitle, systemImage: "computermouse")
         }
+        .menuBarExtraStyle(.window)
     }
 }
