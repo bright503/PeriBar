@@ -1,0 +1,14 @@
+{
+  "source_repository": "/Volumes/code/CLionProjects/qmk_firmware",
+  "source_commit": "50efc3e285a246134c2fac5517e69e7decb29902",
+  "source_keymap_sha256": "9d57a8d53475b78f203d091db826316b8069c7544bc816e6f3adc30bc984f08a",
+  "original_keymap_has_uncommitted_changes": true,
+  "target": "keychron/q6_max/ansi_encoder:yg503_peribar",
+  "hardware_validated": true,
+  "firmware_build_verified": true,
+  "compiler": "QMK bundled arm-none-eabi-gcc 15.2.0",
+  "binary_sha256": "705ff14e8e73e3624986d00259edb51bf790ed9b5899a0021cb816f4042ff8c3",
+  "binary_size": 108536,
+  "verified_receiver": "3434:D030",
+  "verification": "Received valid battery reports via Keychron Link: 100%, ~4190 mV, full"
+}

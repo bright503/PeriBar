@@ -7,7 +7,8 @@ struct PeriBarApp: App {
         MenuBarExtra {
             ContentView(store: batteries)
         } label: {
-            Label(batteries.menuTitle, systemImage: "computermouse")
+            Image(systemName: "battery.100percent")
+                .accessibilityLabel("PeriBar 外设电量")
         }
         .menuBarExtraStyle(.window)
     }

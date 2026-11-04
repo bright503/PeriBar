@@ -26,10 +26,8 @@ struct ContentView: View {
                     if let reading = store.reading {
                         ProgressView(value: Double(reading.percent), total: 100)
                             .tint(reading.percent <= 20 ? .orange : .green)
-                        TimelineView(.periodic(from: .now, by: 30)) { _ in
-                            Text("更新于 \(reading.date.formatted(.relative(presentation: .named)))")
-                                .font(.caption2).foregroundStyle(.tertiary)
-                        }
+                        Text("上次刷新：\(reading.date.formatted(date: .abbreviated, time: .standard))")
+                            .font(.caption2).foregroundStyle(.tertiary)
                     }
                 }
             }
@@ -39,9 +37,15 @@ struct ContentView: View {
                     HStack {
                         Text("Q6 Max").fontWeight(.medium)
                         Spacer()
-                        Text("—").foregroundStyle(.secondary)
+                        Text(store.keyboardPercentageText).monospacedDigit().fontWeight(.semibold)
                     }
-                    Text("等待固件支持").font(.caption).foregroundStyle(.secondary)
+                    Text(store.keyboardStatus).font(.caption).foregroundStyle(.secondary)
+                    if let reading = store.keyboardReading {
+                        ProgressView(value: Double(reading.percent), total: 100)
+                            .tint(reading.percent <= 20 ? .orange : .green)
+                        Text("上次刷新：\(reading.date.formatted(date: .abbreviated, time: .standard))")
+                            .font(.caption2).foregroundStyle(.tertiary)
+                    }
                 }
             }
             Divider()
@@ -52,7 +56,7 @@ struct ContentView: View {
                 Spacer()
                 Button("退出") { NSApplication.shared.terminate(nil) }
             }.controlSize(.small)
-            Text("每分钟自动刷新 · 休眠时保留上次读数")
+            Text("鼠标每分钟刷新 · 键盘自动上报")
                 .font(.caption2).foregroundStyle(.tertiary)
         }
         .padding(20)
