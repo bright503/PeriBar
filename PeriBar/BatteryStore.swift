@@ -22,6 +22,25 @@ final class BatteryStore: ObservableObject {
     var mouseMenuValue: String { menuValue(reading, current: isCurrent) }
     var keyboardMenuValue: String { menuValue(keyboardReading, current: keyboardIsCurrent) }
 
+    var menuBarSymbol: String {
+        let readings = [reading, keyboardReading].compactMap { $0 }
+        if readings.contains(where: { $0.percent <= 20 && $0.charge != .charging }) {
+            return "battery.0percent"
+        }
+        if readings.contains(where: { $0.charge == .charging }) {
+            return "battery.100percent.bolt"
+        }
+        return "battery.100percent"
+    }
+
+    var menuBarAccessibilityLabel: String {
+        switch menuBarSymbol {
+        case "battery.0percent": return "PeriBar 外设电量低"
+        case "battery.100percent.bolt": return "PeriBar 外设充电中"
+        default: return "PeriBar 外设电量"
+        }
+    }
+
     private func menuValue(_ value: BatteryReading?, current: Bool) -> String {
         guard let value else { return "—" }
         let bolt = current && value.charge == .charging ? "⚡︎" : ""
