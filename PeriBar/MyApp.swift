@@ -14,42 +14,75 @@ struct PeriBarApp: App {
 @MainActor
 final class StatusBarController: NSObject, NSApplicationDelegate {
     private let batteries = BatteryStore()
-    private var statusItem: NSStatusItem?
+    private var mouseItem: NSStatusItem?
+    private var keyboardItem: NSStatusItem?
+    private weak var popoverAnchorButton: NSStatusBarButton?
     private let popover = NSPopover()
     private var observation: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem = item
-        if let button = item.button {
-            button.target = self
-            button.action = #selector(showPanel)
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        }
+        // Status items are inserted right-to-left, so create mouse first for [Keyboard] [Mouse].
+        mouseItem = makeStatusItem(autosaveName: "PeriBar.mouse")
+        keyboardItem = makeStatusItem(autosaveName: "PeriBar.keyboard")
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView: ContentView(store: batteries))
-        updateIcon()
+        updateIcons()
         // Published properties notify before the new value is stored.
         observation = batteries.objectWillChange
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.updateIcon() }
+            .sink { [weak self] _ in self?.updateIcons() }
     }
 
-    private func updateIcon() {
-        guard let button = statusItem?.button else { return }
-        let image = NSImage(systemSymbolName: batteries.menuBarSymbol,
-                            accessibilityDescription: batteries.menuBarAccessibilityLabel)
-        image?.isTemplate = true
-        button.image = image
-        button.setAccessibilityLabel(batteries.menuBarAccessibilityLabel)
-    }
-
-    @objc private func showPanel() {
-        guard let button = statusItem?.button else { return }
-        if !popover.isShown {
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    private func makeStatusItem(autosaveName: String) -> NSStatusItem {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.autosaveName = autosaveName
+        if let button = item.button {
+            button.target = self
+            button.action = #selector(togglePanel(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
+        return item
+    }
+
+    private func updateIcons() {
+        updateButton(
+            keyboardItem?.button,
+            device: .keyboard,
+            reading: batteries.keyboardReading,
+            label: batteries.keyboardMenuBarLabel
+        )
+        updateButton(
+            mouseItem?.button,
+            device: .mouse,
+            reading: batteries.reading,
+            label: batteries.mouseMenuBarLabel
+        )
+    }
+
+    private func updateButton(
+        _ button: NSStatusBarButton?,
+        device: StatusBarIcon.Device,
+        reading: BatteryReading?,
+        label: String
+    ) {
+        guard let button else { return }
+        button.image = StatusBarIcon.render(device: device, reading: reading)
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+    }
+
+    @objc private func togglePanel(_ sender: NSStatusBarButton) {
+        if popover.isShown && popoverAnchorButton === sender {
+            popover.performClose(sender)
+            popoverAnchorButton = nil
+            return
+        }
+        if popover.isShown {
+            popover.performClose(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        popoverAnchorButton = sender
         popover.contentViewController?.view.window?.makeKey()
     }
 }

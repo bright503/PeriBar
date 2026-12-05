@@ -19,32 +19,19 @@ final class BatteryStore: ObservableObject {
 
     var percentageText: String { reading.map { "\($0.percent)%" } ?? "—" }
     var keyboardPercentageText: String { keyboardReading.map { "\($0.percent)%" } ?? "—" }
-    var mouseMenuValue: String { menuValue(reading, current: isCurrent) }
-    var keyboardMenuValue: String { menuValue(keyboardReading, current: keyboardIsCurrent) }
 
-    var menuBarSymbol: String {
-        let readings = [reading, keyboardReading].compactMap { $0 }
-        if readings.contains(where: { $0.percent <= 20 && $0.charge != .charging }) {
-            return "battery.0percent"
+    var mouseMenuBarLabel: String {
+        if let reading {
+            return "G502 X · \(reading.percent)% · \(status)"
         }
-        if readings.contains(where: { $0.charge == .charging }) {
-            return "battery.100percent.bolt"
-        }
-        return "battery.100percent"
+        return "G502 X · \(status)"
     }
 
-    var menuBarAccessibilityLabel: String {
-        switch menuBarSymbol {
-        case "battery.0percent": return "PeriBar 外设电量低"
-        case "battery.100percent.bolt": return "PeriBar 外设充电中"
-        default: return "PeriBar 外设电量"
+    var keyboardMenuBarLabel: String {
+        if let keyboardReading {
+            return "Q6 Max · \(keyboardReading.percent)% · \(keyboardStatus)"
         }
-    }
-
-    private func menuValue(_ value: BatteryReading?, current: Bool) -> String {
-        guard let value else { return "—" }
-        let bolt = current && value.charge == .charging ? "⚡︎" : ""
-        return "\(bolt)\(value.percent)%\(current ? "" : " ·")"
+        return "Q6 Max · \(keyboardStatus)"
     }
 
     init() {
