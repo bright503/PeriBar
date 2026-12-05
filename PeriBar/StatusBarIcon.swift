@@ -12,20 +12,93 @@ enum StatusBarIcon {
     private static let ringRadius: CGFloat = 7.75
     private static let ringLineWidth: CGFloat = 1.85
 
+    private struct Style {
+        let ringColor: NSColor
+        let trackAlpha: CGFloat
+        let glyphColor: NSColor
+        let boltColor: NSColor?
+        let percent: Int?
+        let isDimmed: Bool
+        let isTemplate: Bool
+    }
+
     static func render(device: Device, reading: BatteryReading?) -> NSImage {
+        let isTemplate = isTemplateReading(reading)
         let image = NSImage(size: canvasSize, flipped: false) { _ in
-            drawRing(percent: reading?.percent)
-            drawDeviceGlyph(device, isDimmed: reading == nil)
-            if reading?.charge == .charging {
-                drawChargingBolt()
+            let style = style(for: reading)
+            drawRing(percent: style.percent, color: style.ringColor, trackAlpha: style.trackAlpha)
+            drawDeviceGlyph(device, color: style.glyphColor, isDimmed: style.isDimmed)
+            if let boltColor = style.boltColor {
+                drawChargingBolt(color: boltColor)
             }
             return true
         }
-        image.isTemplate = true
+        image.isTemplate = isTemplate
         return image
     }
 
-    private static func drawRing(percent: Int?) {
+    private static func isTemplateReading(_ reading: BatteryReading?) -> Bool {
+        guard let reading else { return true }
+        return reading.charge != .full && reading.charge != .charging && !reading.isLowBattery
+    }
+
+    private static func style(for reading: BatteryReading?) -> Style {
+        guard let reading else {
+            return Style(
+                ringColor: .black,
+                trackAlpha: 0.22,
+                glyphColor: .black,
+                boltColor: nil,
+                percent: nil,
+                isDimmed: true,
+                isTemplate: true
+            )
+        }
+        if reading.charge == .full {
+            return Style(
+                ringColor: .systemGreen,
+                trackAlpha: 0.26,
+                glyphColor: .systemGreen,
+                boltColor: .systemGreen,
+                percent: 100,
+                isDimmed: false,
+                isTemplate: false
+            )
+        }
+        if reading.charge == .charging {
+            return Style(
+                ringColor: .systemGreen,
+                trackAlpha: 0.26,
+                glyphColor: .labelColor,
+                boltColor: .systemGreen,
+                percent: reading.percent,
+                isDimmed: false,
+                isTemplate: false
+            )
+        }
+        if reading.isLowBattery {
+            return Style(
+                ringColor: .systemRed,
+                trackAlpha: 0.26,
+                glyphColor: .labelColor,
+                boltColor: nil,
+                percent: reading.percent,
+                isDimmed: false,
+                isTemplate: false
+            )
+        }
+        return Style(
+            ringColor: .black,
+            trackAlpha: 0.22,
+            glyphColor: .black,
+            boltColor: nil,
+            percent: reading.percent,
+            isDimmed: false,
+            isTemplate: true
+        )
+    }
+
+    private static func drawRing(percent: Int?, color: NSColor, trackAlpha: CGFloat) {
         let ringRect = CGRect(
             x: center.x - ringRadius,
             y: center.y - ringRadius,
@@ -35,7 +108,7 @@ enum StatusBarIcon {
 
         let trackPath = NSBezierPath(ovalIn: ringRect)
         trackPath.lineWidth = ringLineWidth
-        NSColor.black.withAlphaComponent(0.22).setStroke()
+        color.withAlphaComponent(trackAlpha).setStroke()
         trackPath.stroke()
 
         guard let percent else { return }
@@ -58,14 +131,14 @@ enum StatusBarIcon {
             progressPath.lineCapStyle = .round
         }
         progressPath.lineWidth = ringLineWidth
-        NSColor.black.setStroke()
+        color.setStroke()
         progressPath.stroke()
     }
 
-    private static func drawDeviceGlyph(_ device: Device, isDimmed: Bool) {
-        let color = NSColor.black.withAlphaComponent(isDimmed ? 0.45 : 1.0)
-        color.setStroke()
-        color.setFill()
+    private static func drawDeviceGlyph(_ device: Device, color: NSColor, isDimmed: Bool) {
+        let glyphColor = color.withAlphaComponent(isDimmed ? 0.45 : 1.0)
+        glyphColor.setStroke()
+        glyphColor.setFill()
 
         switch device {
         case .keyboard:
@@ -113,7 +186,7 @@ enum StatusBarIcon {
         }
     }
 
-    private static func drawChargingBolt() {
+    private static func drawChargingBolt(color: NSColor) {
         let bolt = NSBezierPath()
         bolt.move(to: CGPoint(x: 15.4, y: 6.4))
         bolt.line(to: CGPoint(x: 12.8, y: 3.4))
@@ -136,7 +209,7 @@ enum StatusBarIcon {
             context.restoreGraphicsState()
         }
 
-        NSColor.black.setFill()
+        color.setFill()
         bolt.fill()
     }
 }

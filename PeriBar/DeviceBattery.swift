@@ -4,6 +4,10 @@ struct BatteryReading: Codable {
     let percent: Int
     let charge: ChargeState
     let date: Date
+
+    var isLowBattery: Bool {
+        percent <= 20 && charge != .charging
+    }
 }
 
 enum ChargeState: String, Codable {

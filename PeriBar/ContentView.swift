@@ -25,7 +25,7 @@ struct ContentView: View {
                     Text(store.status).font(.caption).foregroundStyle(.secondary)
                     if let reading = store.reading {
                         ProgressView(value: Double(reading.percent), total: 100)
-                            .tint(reading.percent <= 20 ? .orange : .green)
+                            .tint(reading.isLowBattery ? .red : .green)
                         Text("上次刷新：\(reading.date.formatted(date: .abbreviated, time: .standard))")
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
@@ -42,7 +42,7 @@ struct ContentView: View {
                     Text(store.keyboardStatus).font(.caption).foregroundStyle(.secondary)
                     if let reading = store.keyboardReading {
                         ProgressView(value: Double(reading.percent), total: 100)
-                            .tint(reading.percent <= 20 ? .orange : .green)
+                            .tint(reading.isLowBattery ? .red : .green)
                         Text("上次刷新：\(reading.date.formatted(date: .abbreviated, time: .standard))")
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
