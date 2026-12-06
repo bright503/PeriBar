@@ -3,6 +3,39 @@ import IOKit.hid
 
 // Open only vendor HID collections; never seize standard mouse/keyboard input.
 final class LogitechBatteryReader {
+    private struct CachedTarget {
+        let locationID: Int?
+        let productID: Int?
+        let usagePage: Int?
+        let slot: UInt8
+        let batteryIndex: UInt8
+
+        func matches(_ device: IOHIDDevice) -> Bool {
+            LogitechBatteryReader.intProperty(device, kIOHIDLocationIDKey) == locationID &&
+            LogitechBatteryReader.intProperty(device, kIOHIDProductIDKey) == productID &&
+            LogitechBatteryReader.intProperty(device, kIOHIDPrimaryUsagePageKey) == usagePage
+        }
+    }
+
+    private final class TargetCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var target: CachedTarget?
+
+        func get() -> CachedTarget? {
+            lock.lock()
+            defer { lock.unlock() }
+            return target
+        }
+
+        func set(_ newValue: CachedTarget?) {
+            lock.lock()
+            defer { lock.unlock() }
+            target = newValue
+        }
+    }
+
+    private static let cache = TargetCache()
+
     static func poll() -> PollResult {
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         let matches: [[String: Any]] = [0xFF00, 0xFF43].map {
@@ -10,7 +43,26 @@ final class LogitechBatteryReader {
         }
         IOHIDManagerSetDeviceMatchingMultiple(manager, matches as CFArray)
         let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> ?? []
-        guard !devices.isEmpty else { return .unavailable("未找到罗技接收器") }
+        guard !devices.isEmpty else {
+            cache.set(nil)
+            return .unavailable("未找到罗技接收器")
+        }
+
+        if let cached = cache.get(),
+           let device = devices.first(where: { cached.matches($0) }) {
+            let channel = HIDChannel(device: device)
+            if channel.open() {
+                defer { channel.close() }
+                if let reply = channel.request(slot: cached.slot, feature: cached.batteryIndex, function: 1),
+                   let reading = HIDPPBattery.decode(reply) {
+                    return .reading(reading)
+                }
+            }
+            cache.set(nil)
+        } else if cache.get() != nil {
+            cache.set(nil)
+        }
+
         var opened = false
         for device in devices {
             let channel = HIDChannel(device: device)
@@ -25,10 +77,21 @@ final class LogitechBatteryReader {
                       let reply = channel.request(slot: slot, feature: batteryIndex, function: 1),
                       let reading = HIDPPBattery.decode(reply)
                 else { continue }
+                cache.set(CachedTarget(
+                    locationID: intProperty(device, kIOHIDLocationIDKey),
+                    productID: intProperty(device, kIOHIDProductIDKey),
+                    usagePage: intProperty(device, kIOHIDPrimaryUsagePageKey),
+                    slot: slot,
+                    batteryIndex: batteryIndex
+                ))
                 return .reading(reading)
             }
         }
         return .unavailable(opened ? "鼠标休眠、未连接或暂未响应" : "无法访问接收器，请检查设备占用或访问权限")
+    }
+
+    private static func intProperty(_ device: IOHIDDevice, _ key: String) -> Int? {
+        (IOHIDDeviceGetProperty(device, key as CFString) as? NSNumber)?.intValue
     }
 }
 

@@ -17,6 +17,10 @@ final class StatusBarController: NSObject, NSApplicationDelegate {
     private var mouseItem: NSStatusItem?
     private var keyboardItem: NSStatusItem?
     private weak var popoverAnchorButton: NSStatusBarButton?
+    private var lastKeyboardKey: StatusBarIcon.RenderKey?
+    private var lastMouseKey: StatusBarIcon.RenderKey?
+    private var lastKeyboardLabel: String?
+    private var lastMouseLabel: String?
     private let popover = NSPopover()
     private var observation: AnyCancellable?
 
@@ -49,13 +53,19 @@ final class StatusBarController: NSObject, NSApplicationDelegate {
             keyboardItem?.button,
             device: .keyboard,
             reading: batteries.keyboardReading,
-            label: batteries.keyboardMenuBarLabel
+            isCurrent: batteries.keyboardIsCurrent,
+            label: batteries.keyboardMenuBarLabel,
+            lastKey: &lastKeyboardKey,
+            lastLabel: &lastKeyboardLabel
         )
         updateButton(
             mouseItem?.button,
             device: .mouse,
             reading: batteries.reading,
-            label: batteries.mouseMenuBarLabel
+            isCurrent: batteries.isCurrent,
+            label: batteries.mouseMenuBarLabel,
+            lastKey: &lastMouseKey,
+            lastLabel: &lastMouseLabel
         )
     }
 
@@ -63,12 +73,22 @@ final class StatusBarController: NSObject, NSApplicationDelegate {
         _ button: NSStatusBarButton?,
         device: StatusBarIcon.Device,
         reading: BatteryReading?,
-        label: String
+        isCurrent: Bool,
+        label: String,
+        lastKey: inout StatusBarIcon.RenderKey?,
+        lastLabel: inout String?
     ) {
         guard let button else { return }
-        button.image = StatusBarIcon.render(device: device, reading: reading)
-        button.toolTip = label
-        button.setAccessibilityLabel(label)
+        let key = StatusBarIcon.RenderKey(device: device, reading: reading, isCurrent: isCurrent)
+        if key != lastKey {
+            button.image = StatusBarIcon.render(for: key)
+            lastKey = key
+        }
+        if label != lastLabel {
+            button.toolTip = label
+            button.setAccessibilityLabel(label)
+            lastLabel = label
+        }
     }
 
     @objc private func togglePanel(_ sender: NSStatusBarButton) {

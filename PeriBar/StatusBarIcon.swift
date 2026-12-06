@@ -7,6 +7,44 @@ enum StatusBarIcon {
         case mouse
     }
 
+    struct RenderKey: Equatable {
+        enum Appearance: Equatable {
+            case noReading
+            case normal(Int)
+            case lowBattery(Int)
+            case charging(Int)
+            case full
+
+            var isTemplate: Bool {
+                switch self {
+                case .noReading, .normal: return true
+                case .lowBattery, .charging, .full: return false
+                }
+            }
+        }
+
+        let device: Device
+        let appearance: Appearance
+
+        init(device: Device, reading: BatteryReading?, isCurrent: Bool = true) {
+            self.device = device
+            guard let reading else {
+                self.appearance = .noReading
+                return
+            }
+            let percent = max(0, min(100, reading.percent))
+            if isCurrent && reading.charge == .full {
+                self.appearance = .full
+            } else if isCurrent && reading.charge == .charging {
+                self.appearance = .charging(percent)
+            } else if percent <= 20 {
+                self.appearance = .lowBattery(percent)
+            } else {
+                self.appearance = .normal(percent)
+            }
+        }
+    }
+
     private static let canvasSize = NSSize(width: 18, height: 18)
     private static let center = CGPoint(x: 9, y: 9)
     private static let ringRadius: CGFloat = 7.75
@@ -19,83 +57,74 @@ enum StatusBarIcon {
         let boltColor: NSColor?
         let percent: Int?
         let isDimmed: Bool
-        let isTemplate: Bool
     }
 
-    static func render(device: Device, reading: BatteryReading?) -> NSImage {
-        let isTemplate = isTemplateReading(reading)
+    static func render(device: Device, reading: BatteryReading?, isCurrent: Bool = true) -> NSImage {
+        render(for: RenderKey(device: device, reading: reading, isCurrent: isCurrent))
+    }
+
+    static func render(for key: RenderKey) -> NSImage {
         let image = NSImage(size: canvasSize, flipped: false) { _ in
-            let style = style(for: reading)
+            let style = style(for: key.appearance)
             drawRing(percent: style.percent, color: style.ringColor, trackAlpha: style.trackAlpha)
-            drawDeviceGlyph(device, color: style.glyphColor, isDimmed: style.isDimmed)
+            drawDeviceGlyph(key.device, color: style.glyphColor, isDimmed: style.isDimmed)
             if let boltColor = style.boltColor {
                 drawChargingBolt(color: boltColor)
             }
             return true
         }
-        image.isTemplate = isTemplate
+        image.isTemplate = key.appearance.isTemplate
         return image
     }
 
-    private static func isTemplateReading(_ reading: BatteryReading?) -> Bool {
-        guard let reading else { return true }
-        return reading.charge != .full && reading.charge != .charging && !reading.isLowBattery
-    }
-
-    private static func style(for reading: BatteryReading?) -> Style {
-        guard let reading else {
+    private static func style(for appearance: RenderKey.Appearance) -> Style {
+        switch appearance {
+        case .noReading:
             return Style(
                 ringColor: .black,
                 trackAlpha: 0.22,
                 glyphColor: .black,
                 boltColor: nil,
                 percent: nil,
-                isDimmed: true,
-                isTemplate: true
+                isDimmed: true
             )
-        }
-        if reading.charge == .full {
+        case .normal(let percent):
+            return Style(
+                ringColor: .black,
+                trackAlpha: 0.22,
+                glyphColor: .black,
+                boltColor: nil,
+                percent: percent,
+                isDimmed: false
+            )
+        case .lowBattery(let percent):
+            return Style(
+                ringColor: .systemRed,
+                trackAlpha: 0.26,
+                glyphColor: .labelColor,
+                boltColor: nil,
+                percent: percent,
+                isDimmed: false
+            )
+        case .charging(let percent):
+            return Style(
+                ringColor: .systemGreen,
+                trackAlpha: 0.26,
+                glyphColor: .labelColor,
+                boltColor: .systemGreen,
+                percent: percent,
+                isDimmed: false
+            )
+        case .full:
             return Style(
                 ringColor: .systemGreen,
                 trackAlpha: 0.26,
                 glyphColor: .systemGreen,
                 boltColor: .systemGreen,
                 percent: 100,
-                isDimmed: false,
-                isTemplate: false
+                isDimmed: false
             )
         }
-        if reading.charge == .charging {
-            return Style(
-                ringColor: .systemGreen,
-                trackAlpha: 0.26,
-                glyphColor: .labelColor,
-                boltColor: .systemGreen,
-                percent: reading.percent,
-                isDimmed: false,
-                isTemplate: false
-            )
-        }
-        if reading.isLowBattery {
-            return Style(
-                ringColor: .systemRed,
-                trackAlpha: 0.26,
-                glyphColor: .labelColor,
-                boltColor: nil,
-                percent: reading.percent,
-                isDimmed: false,
-                isTemplate: false
-            )
-        }
-        return Style(
-            ringColor: .black,
-            trackAlpha: 0.22,
-            glyphColor: .black,
-            boltColor: nil,
-            percent: reading.percent,
-            isDimmed: false,
-            isTemplate: true
-        )
     }
 
     private static func drawRing(percent: Int?, color: NSColor, trackAlpha: CGFloat) {

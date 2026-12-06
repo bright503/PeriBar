@@ -11,6 +11,7 @@ final class BatteryStore: ObservableObject {
     @Published private(set) var keyboardReading: BatteryReading?
     @Published private(set) var keyboardStatus = "正在查找 2.4G 接收器…"
     @Published private(set) var keyboardIsCurrent = false
+    let notifier = BatteryNotifier()
     private var keyboardMonitor: KeychronBatteryMonitor?
     private let cache = BatteryReadingCache()
     private let queue = DispatchQueue(label: "com.yg503.PeriBar.hid", qos: .utility)
@@ -47,6 +48,7 @@ final class BatteryStore: ObservableObject {
                 self.cache.save(reading, for: .keyboard)
                 self.keyboardIsCurrent = true
                 self.keyboardStatus = reading.charge.title
+                self.notifier.handleLiveReading(reading, for: .keyboard)
             case .warmingUp:
                 self.keyboardIsCurrent = false
                 self.keyboardStatus = self.keyboardReading == nil ? "正在采样电量…" : "正在采样电量 · 上次读数"
@@ -82,6 +84,7 @@ final class BatteryStore: ObservableObject {
                     self.cache.save(value, for: .mouse)
                     self.isCurrent = true
                     self.status = value.charge.title
+                    self.notifier.handleLiveReading(value, for: .mouse)
                 case .unavailable(let reason):
                     self.isCurrent = false
                     self.status = self.reading == nil ? reason : "\(reason) · 上次读数"
