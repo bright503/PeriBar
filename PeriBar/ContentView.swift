@@ -32,8 +32,10 @@ struct ContentView: View {
                     }
                     Text(store.status).font(.caption).foregroundStyle(.secondary)
                     if let reading = store.reading {
-                        ProgressView(value: Double(reading.percent), total: 100)
-                            .tint(tintColor(for: reading, isCurrent: store.isCurrent))
+                        BatteryProgressBar(
+                            percent: reading.percent,
+                            color: tintColor(for: reading, isCurrent: store.isCurrent)
+                        )
                         Text("上次刷新：\(reading.date.formatted(date: .abbreviated, time: .standard))")
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
@@ -49,8 +51,10 @@ struct ContentView: View {
                     }
                     Text(store.keyboardStatus).font(.caption).foregroundStyle(.secondary)
                     if let reading = store.keyboardReading {
-                        ProgressView(value: Double(reading.percent), total: 100)
-                            .tint(tintColor(for: reading, isCurrent: store.keyboardIsCurrent))
+                        BatteryProgressBar(
+                            percent: reading.percent,
+                            color: tintColor(for: reading, isCurrent: store.keyboardIsCurrent)
+                        )
                         Text("上次刷新：\(reading.date.formatted(date: .abbreviated, time: .standard))")
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
@@ -105,5 +109,31 @@ struct ContentView: View {
             return "请在系统设置 → 通知中允许 PeriBar"
         }
         return nil
+    }
+}
+
+private struct BatteryProgressBar: View {
+    let percent: Int
+    let color: Color
+
+    private var fraction: Double {
+        min(max(Double(percent) / 100.0, 0), 1)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.primary.opacity(0.1))
+                Capsule()
+                    .fill(color)
+                    .frame(width: proxy.size.width * fraction)
+            }
+        }
+        .frame(height: 6)
+        .clipShape(Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("电量")
+        .accessibilityValue("\(percent)%")
     }
 }
