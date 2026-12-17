@@ -45,7 +45,20 @@ enum StatusBarIcon {
         }
     }
 
+    struct CombinedRenderKey: Equatable {
+        let keyboard: RenderKey
+        let mouse: RenderKey
+
+        var isTemplate: Bool {
+            keyboard.appearance.isTemplate && mouse.appearance.isTemplate
+        }
+    }
+
     private static let canvasSize = NSSize(width: 18, height: 18)
+    private static let iconSpacing: CGFloat = 8
+    private static let combinedHorizontalPadding: CGFloat = 2
+    private static let combinedCanvasSize = NSSize(width: canvasSize.width * 2 + iconSpacing, height: canvasSize.height)
+    static let combinedStatusItemLength: CGFloat = combinedCanvasSize.width + combinedHorizontalPadding * 2
     private static let center = CGPoint(x: 9, y: 9)
     private static let ringRadius: CGFloat = 7.75
     private static let ringLineWidth: CGFloat = 1.85
@@ -64,35 +77,56 @@ enum StatusBarIcon {
     }
 
     static func render(for key: RenderKey) -> NSImage {
+        let useTemplateColors = key.appearance.isTemplate
         let image = NSImage(size: canvasSize, flipped: false) { _ in
-            let style = style(for: key.appearance)
-            drawRing(percent: style.percent, color: style.ringColor, trackAlpha: style.trackAlpha)
-            drawDeviceGlyph(key.device, color: style.glyphColor, isDimmed: style.isDimmed)
-            if let boltColor = style.boltColor {
-                drawChargingBolt(color: boltColor)
-            }
+            drawIcon(for: key, offsetX: 0, useTemplateColors: useTemplateColors)
             return true
         }
-        image.isTemplate = key.appearance.isTemplate
+        image.isTemplate = useTemplateColors
         return image
     }
 
-    private static func style(for appearance: RenderKey.Appearance) -> Style {
+    static func renderCombined(for key: CombinedRenderKey) -> NSImage {
+        let useTemplateColors = key.isTemplate
+        let image = NSImage(size: combinedCanvasSize, flipped: false) { _ in
+            drawIcon(for: key.keyboard, offsetX: 0, useTemplateColors: useTemplateColors)
+            drawIcon(for: key.mouse, offsetX: canvasSize.width + iconSpacing, useTemplateColors: useTemplateColors)
+            return true
+        }
+        image.isTemplate = useTemplateColors
+        return image
+    }
+
+    private static func drawIcon(for key: RenderKey, offsetX: CGFloat, useTemplateColors: Bool) {
+        let context = NSGraphicsContext.current
+        context?.saveGraphicsState()
+        context?.cgContext.translateBy(x: offsetX, y: 0)
+        let style = style(for: key.appearance, useTemplateColors: useTemplateColors)
+        drawRing(percent: style.percent, color: style.ringColor, trackAlpha: style.trackAlpha)
+        drawDeviceGlyph(key.device, color: style.glyphColor, isDimmed: style.isDimmed)
+        if let boltColor = style.boltColor {
+            drawChargingBolt(color: boltColor)
+        }
+        context?.restoreGraphicsState()
+    }
+
+    private static func style(for appearance: RenderKey.Appearance, useTemplateColors: Bool) -> Style {
+        let monochrome: NSColor = useTemplateColors ? .black : .labelColor
         switch appearance {
         case .noReading:
             return Style(
-                ringColor: .black,
+                ringColor: monochrome,
                 trackAlpha: 0.22,
-                glyphColor: .black,
+                glyphColor: monochrome,
                 boltColor: nil,
                 percent: nil,
                 isDimmed: true
             )
         case .normal(let percent):
             return Style(
-                ringColor: .black,
+                ringColor: monochrome,
                 trackAlpha: 0.22,
-                glyphColor: .black,
+                glyphColor: monochrome,
                 boltColor: nil,
                 percent: percent,
                 isDimmed: false
